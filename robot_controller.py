@@ -27,24 +27,38 @@ class RobotController(Node):
 
         # TODO (b.1): Create a publisher for robot velocity commands.
         # Store it in self.pub.
+        self.pub = self.create_publisher(Twist, '/cmd_vel', 10)
 
         # TODO (b.2): Create a subscriber for depth camera measurements.
         # Use self.camera_callback as the callback function.
+        self.subs_depth = self.create_subscription(
+            PointStamped,
+            'camera/target_point',
+            self.camera_callback,
+            10)
 
         # TODO (c.1): Create a subscriber for robot odometry.
         # Use self.odom_callback as the callback function.
         # Graduate students only; leave blank for part (b).
+        # self.subs_odom = self.create_subscription(
+        #     nav_msgs/msgs/Odometry,
+        #     'topic',
+        #     self.listener_callback,
+        #     10)
 
         self.create_timer(0.05, self.control)
 
     def camera_callback(self, msg):
         # TODO (b.3): Transform msg into the robot frame using
         # self.transform_to_base(msg). Store the result in point.
+        point = self.transform_to_base(msg)
         if point is None:
             self.clearance = None
             return
+        point = point.point
         # TODO (b.4): Calculate front clearance from point and
         # the robot dimensions. Store it in self.clearance.
+        self.clearance = point.x - 0.25
         self.camera_time = self.get_clock().now()
 
     def odom_callback(self, msg):
@@ -63,6 +77,10 @@ class RobotController(Node):
         # TODO (b.5): Set the forward linear velocity in cmd
         # using self.clearance and the docking requirements.
         # cmd is initialized to zero before this function is called.
+        if(self.clearance is None):
+            return
+        if(self.clearance > 0.5):
+            cmd.linear.x = 0.2
         pass
 
     def return_velocity(self, cmd):
@@ -73,6 +91,7 @@ class RobotController(Node):
 
     def publish_velocity(self, cmd):
         # TODO (b.6): Publish cmd using the publisher created in (b.1).
+        self.pub.publish(cmd)
         # This function is reused in part (c).
         pass
 
@@ -97,6 +116,7 @@ class RobotController(Node):
         cmd = Twist()  # All velocities initially zero.
         now = self.get_clock().now()
         odom_ready = not graduate or (self.fresh(self.odom_time) and self.distance is not None)
+        odom_ready = False
         if odom_ready:
             if self.stage == 'DOCK' and self.fresh(self.camera_time) and self.clearance is not None:
                 self.docking_velocity(cmd)
@@ -113,6 +133,7 @@ class RobotController(Node):
                 self.return_velocity(cmd)
                 if cmd.linear.x == 0.0 and self.distance <= 0.05:
                     self.stage = 'STOP'
+        self.docking_velocity(cmd)
         self.publish_velocity(cmd)
         clearance = '--' if self.clearance is None else f'{self.clearance:.3f}'
         distance = '--' if self.distance is None else f'{self.distance:.3f}'

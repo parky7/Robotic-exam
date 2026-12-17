@@ -1,0 +1,1 @@
+ros2 run tf2_ros static_transform_publisher --x 0.25 --y 0 --z 0.3 --roll -180 --pitch 0 --yaw -180 --frame-id base_link --child-frame-id camera_depth_optical_frame
